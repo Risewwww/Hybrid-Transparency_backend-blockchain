@@ -8,7 +8,9 @@ contract LTORegistry {
     LeanIMTData internal tree;
     address public admin;
 
-    // 1. UPDATED EVENTS: Now including the "executor" address
+    // NEW: The Private Chain Database (Stores every single driver directly on-chain)
+    uint256[] public driverLeaves;
+
     event LicenseIssued(address indexed executor, uint256 indexed leafCommitment, uint256 timestamp);
     event LicenseRevoked(address indexed executor, uint256 indexed index, uint256 timestamp);
 
@@ -22,20 +24,31 @@ contract LTORegistry {
     }
 
     function issueLicense(uint256 leafCommitment) public onlyAdmin {
+        // 1. Do the secure math
         tree.insert(leafCommitment);
         
-        // 2. UPDATED EMIT: Broadcast the msg.sender
+        // 2. Save it to our permanent on-chain array
+        driverLeaves.push(leafCommitment); 
+        
         emit LicenseIssued(msg.sender, leafCommitment, block.timestamp);
     }
 
     function revokeLicense(uint256 index, uint256[] calldata siblings) public onlyAdmin {
+        // 1. Update the math
         tree.update(index, 0, siblings); 
         
-        // 3. UPDATED EMIT: Broadcast the msg.sender
+        // 2. Update the on-chain array (set the revoked driver to 0)
+        driverLeaves[index] = 0; 
+        
         emit LicenseRevoked(msg.sender, index, block.timestamp);
     }
 
     function getRoot() public view returns (uint256) {
         return tree.root();
+    }
+
+    // NEW: The function the Frontend will use to generate Merkle Paths!
+    function getAllLeaves() public view returns (uint256[] memory) {
+        return driverLeaves;
     }
 }
